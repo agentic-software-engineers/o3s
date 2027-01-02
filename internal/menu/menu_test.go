@@ -1,6 +1,7 @@
 package menu
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
+	"github.com/agentic-software-engineers/o3s/internal/access"
 	"github.com/agentic-software-engineers/o3s/internal/blocked"
 	"github.com/agentic-software-engineers/o3s/internal/config"
 	"github.com/agentic-software-engineers/o3s/internal/fixture"
@@ -315,6 +317,166 @@ func TestTheActivityTabHoldsTheBlockedNamesAsAGroup(t *testing.T) {
 	// Require the blocked names' group and the allowing both ways
 	if want := (grouping{Group{Name: blockedName, Header: BlockedHeader}, []string{fixture.RefusedName}}); !cmp.Equal(want, got) || !cmp.Equal(fromFirewall, fromHome, cmpopts.IgnoreFields(Question{}, "Check")) {
 		t.Errorf("Activity group = %+v, want %+v; from the activity = %+v, want %+v", got, want, fromHome, fromFirewall)
+	}
+}
+
+// aHomeWithAccess is aHome holding keys and a refused name, with the access its host process reads: hosts it reaches
+// in the run and the build, a secret with scopes beyond the features, a sign-in, what this machine hands the cage and
+// a feature that lifts its limits.
+func aHomeWithAccess() Home {
+	h := aHomeWithKeys()
+	h.Blocked = []blocked.Name{{Name: fixture.RefusedName, Attempts: 3, LastSeen: fixture.Now}}
+	h.Installed = []Installed{{Package: toolPkg, Tag: fixture.Major}}
+	h.SignIns = append(h.SignIns, SignIn{Name: fixture.SignIn, StandIns: true, SignedIn: true})
+	h.Access = access.Access{
+		Reach: []access.Reach{
+			{Phase: config.Run, Host: fixture.Host, Ports: []int{fixture.Port}, Secrets: []string{fixture.Secret}},
+			{Phase: config.Run, Host: fixture.OtherHost, Ports: []int{fixture.Port}, Until: fixture.InAnHourText},
+			{Phase: config.Build, Host: fixture.ThirdHost, Ports: []int{fixture.Port}},
+		},
+		Secrets: []access.Secret{
+			{Name: fixture.Secret, Host: fixture.Host, Scopes: []string{"admin:org", "repo", "delete_repo"}, More: []string{"admin:org", "delete_repo"}, Declared: true, Since: fixture.Now},
+			{Name: fixture.OtherSecret, Kind: access.FineGrained, Link: fixture.TokenSettings},
+		},
+		SignIns:     []access.SignIn{{Name: fixture.SignIn, StandIns: true, SignedIn: true, Scopes: []string{"repo"}, ScopesNamed: true}},
+		FromMachine: []access.Forward{{What: fixture.HomeDir, Mode: access.ReadOnly, Via: access.Engine}, {What: "SSH agent", Mode: access.Forwarded, Via: "VS Code", Issue: "#160"}},
+		Widen:       []access.Widening{{Feature: toolPkg, Privileged: true}},
+	}
+	return h
+}
+
+// refusedLately sums up the one name aHomeWithAccess holds refused.
+var refusedLately = "1 name in " + strconv.Itoa(blocked.SpanDays) + " days"
+
+// The home tab shows what the cage can do below its own rows, each section a group of its own: the hosts it reaches,
+// the tokens, the keys, what this machine hands it, the features that widen it and the names the firewall refused.
+func TestTheHomeTabShowsWhatTheCageCanDo(t *testing.T) {
+	groups, labels := sections(aHomeWithAccess())
+	want := map[string][]string{
+		"":                  {"cage", "update"},
+		"Reaches":           {"2 hosts, 1 with a secret, 1 closing"},
+		"Tokens":            {fixture.Secret, fixture.OtherSecret, fixture.SignIn},
+		"Keys":              {fixture.Key, fixture.AgeKey},
+		"From this machine": {"mounts", "VS Code forwards"},
+		"Features widen":    {toolPkg},
+		"Blocked":           {refusedLately},
+	}
+	// Require every section in order with its rows
+	if !cmp.Equal([]string{"Reaches", "Tokens", "Keys", "From this machine", "Features widen", "Blocked"}, groups) || !cmp.Equal(want, labels) {
+		t.Errorf("Home = groups %v, rows %v, want %v", groups, labels, want)
+	}
+}
+
+// A row of the overview opens what changes it: the hosts, a token's or a key's detail, the cage, a feature's detail,
+// and the names the firewall refused.
+// A read of the access that failed shows as unread in one row in place of the sections it holds, and the keys and the
+// refused names, which the home reads apart, stay.
+func TestAnUnreadAccessShowsAsUnread(t *testing.T) {
+	h := aHomeWithAccess()
+	h.AccessErr = errors.New("read the access: unreachable")
+
+	groups, labels := sections(h)
+
+	want := map[string][]string{
+		"":        {"cage", "update"},
+		"Access":  {"unread"},
+		"Keys":    {fixture.Key, fixture.AgeKey},
+		"Blocked": {refusedLately},
+	}
+	// Require the unread row in place of what the read holds, and the rest in order
+	if !cmp.Equal([]string{"Access", "Keys", "Blocked"}, groups) || !cmp.Equal(want, labels) {
+		t.Errorf("Home = groups %v, rows %v, want %v", groups, labels, want)
+	}
+}
+
+// A home whose cage a machine home runs names where its access is held in one row, in place of the sections its
+// read holds, and the keys and the refused names stay.
+func TestAMachineHomesAccessShowsWhereItIsHeld(t *testing.T) {
+	h := aHomeWithAccess()
+	h.OnMachine, h.Access = true, access.Access{}
+
+	groups, labels := sections(h)
+
+	// Require the row that names where the access is held in place of what the read holds
+	if !cmp.Equal([]string{"Access", "Keys", "Blocked"}, groups) || !cmp.Equal([]string{"held by the machine home"}, labels["Access"]) {
+		t.Errorf("Home = groups %v, rows %v, want the access held by the machine home", groups, labels)
+	}
+}
+
+// sections reads a home's home tab: the names of its groups in order, and the rows of each by its group, the tab's
+// own rows by their values.
+func sections(h Home) ([]string, map[string][]string) {
+	q, _ := Next(h, nil)
+	glanced := q.Tabs[0]
+	var groups []string
+	// Take every section's name
+	for _, g := range glanced.Groups {
+		groups = append(groups, g.Name)
+	}
+	labels := map[string][]string{}
+	// Take every row of every section
+	for _, o := range glanced.Options {
+		labels[o.Group] = append(labels[o.Group], o.Shown())
+	}
+	labels[""] = optionValues(glanced.Own())
+	return groups, labels
+}
+
+// The overview keeps the mark of every warning the access carries: rights beyond the features' need, rights it cannot
+// read, a feature with full privileges and what an editor forwards, each once in the cell it marks with the rights
+// beyond the need last, and leaves a cell with nothing to say out.
+func TestTheOverviewKeepsTheMarksOfItsWarnings(t *testing.T) {
+	q, _ := Next(aHomeWithAccess(), nil)
+	rows := q.Tabs[0].Options
+	cases := map[string][]Cell{
+		fixture.Secret:      {{Value: fixture.Host}, {Value: "repo + admin:org, delete_repo", State: status.More}},
+		fixture.OtherSecret: {{Value: none}, {State: status.RightsUnknown}},
+		toolPkg:             {{Value: "privileged", State: status.Privileged}},
+		"VS Code forwards":  {{Value: "SSH agent, #160", State: status.Forwarded}},
+		"mounts":            {{Value: fixture.HomeDir + " read-only"}},
+		fixture.SignIn:      {{Value: "sign-in"}, {Value: "repo", State: status.SignedIn}},
+		fixture.AgeKey:      {{Value: "logs in nowhere"}, {Value: "signs nothing"}, {Value: "closed"}},
+	}
+	// Look at every row that warns, and at one with nothing to warn of
+	for label, want := range cases {
+		i := slices.IndexFunc(rows, func(o Option) bool { return o.Group != "" && o.Shown() == label })
+		// Require the row with each mark once, in the cell it marks
+		if i < 0 || !cmp.Equal(want, rows[i].Columns) {
+			t.Errorf("%s = %+v, want %+v", label, rows, want)
+		}
+	}
+}
+
+func TestTheOverviewsRowsOpenWhatChangesThem(t *testing.T) {
+	q, _ := Next(aHomeWithAccess(), nil)
+	rows := q.Tabs[0].Options
+	cases := map[string]string{
+		"2 hosts, 1 with a secret, 1 closing": hostsTab,
+		fixture.Secret:                        secretsTab,
+		fixture.Key:                           secretsTab,
+		fixture.SignIn:                        secretsTab,
+		"mounts":                              homeTab,
+		toolPkg:                               toolsTab,
+		refusedLately:                         activityTab,
+	}
+	// Follow every row to the place it opens
+	for label, tab := range cases {
+		i := slices.IndexFunc(rows, func(o Option) bool { return o.Group != "" && o.Shown() == label })
+		// Stop where the overview lacks the row
+		if i < 0 {
+			t.Fatalf("Home lacks %q", label)
+		}
+		to := rows[i].Opens
+		at := slices.IndexFunc(q.Tabs, func(t Tab) bool { return t.Name == to.Tab })
+
+		// Require the tab that changes the row
+		if to.Tab != tab || at < 0 {
+			t.Fatalf("%s opens %+v, want a tab the view holds named %s", label, to, tab)
+		}
+		// Require the row the cursor rests on, where the place names one
+		if to.Row != "" && !slices.ContainsFunc(q.Tabs[at].Options, func(o Option) bool { return o.Value == to.Row }) {
+			t.Errorf("%s opens %+v, a row %s lacks", label, to, to.Tab)
+		}
 	}
 }
 

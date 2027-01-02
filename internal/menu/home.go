@@ -166,9 +166,9 @@ func keyState(k BoundKey) status.Word {
 }
 
 // glance is the home at a glance: where the stack stands and how it starts, then what waits for the user, the cage
-// and the update, or outside a home the way to make one.
+// and the update, or outside a home the way to make one, and below them what the cage can do.
 func glance(h Home) Tab {
-	t := Tab{Name: homeTab, About: "The home at a glance, and what waits for you."}
+	t := Tab{Name: homeTab, About: "The home at a glance, what waits for you, and what the cage can do."}
 	// Show where the stack stands and how it starts where the cage works here
 	if works(h, "cage") {
 		t.Facts = cageFacts(h)
@@ -194,7 +194,7 @@ func glance(h Home) Tab {
 	if works(h, "update") {
 		t.Options = append(t.Options, Option{Value: "update", Label: "Update", Columns: []Cell{{Value: updating(h)}}})
 	}
-	return t
+	return overview(t, h)
 }
 
 // updating is what the update row names: the cli's newer version once the check for it is in, and what an update

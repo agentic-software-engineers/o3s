@@ -68,9 +68,10 @@ func (l *list) putBack() {
 	l.cursor = max(slices.IndexFunc(l.options, func(p menu.Option) bool { return p.Value == o.Value }), 0)
 }
 
-// searchable reports whether the list holds enough rows to need search.
+// searchable reports whether the list holds enough rows of its own to need search, its groups summing up what other
+// tabs hold and search.
 func (l list) searchable() bool {
-	return len(l.options) >= searchRows
+	return len(l.own()) >= searchRows
 }
 
 // shown lists the options the filter keeps, in their order.
@@ -486,13 +487,13 @@ func (l list) captions(shown []menu.Option) map[string]int {
 	return out
 }
 
-// caption draws the labels above a group's first row in view: the group's name lit where it has one, and the labels of
-// its columns dim, lined up with its rows.
+// caption draws the labels above a group's first row in view: the group's name in capitals, lit in the accent from the
+// screen's left edge where it has one, and the labels of its columns dim, lined up with its rows.
 func (l list) caption(group string, tb table, width int) []string {
 	var lines []string
 	// Name a named group
 	if group != "" {
-		lines = append(lines, cut("  "+title.Render(group), width))
+		lines = append(lines, title.Render(inAccent(cut(strings.ToUpper(group), width))))
 	}
 	// Label the columns its rows hold
 	if len(tb.header) > 0 {

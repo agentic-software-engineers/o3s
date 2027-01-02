@@ -102,7 +102,11 @@ func TestMenuHomeReadsTheHome(t *testing.T) {
 
 	got := menuHome(t.Context(), newCatalogs(t.Context()), nil)
 
-	got.Lookup, got.Now, got.Stack, got.Boots = nil, time.Time{}, nil, false
+	// Require the access unread while no host process answers for the home
+	if got.AccessErr == nil {
+		t.Error("menuHome() read the access of a home without a host process")
+	}
+	got.Lookup, got.Now, got.Stack, got.Boots, got.AccessErr = nil, time.Time{}, nil, false, nil
 	want := menu.Home{
 		Name:    homes.Default,
 		Dir:     dir,

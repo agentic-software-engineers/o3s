@@ -44,6 +44,8 @@ const (
 	Pending Word = "pending"
 	// Ready is something the machine needs and has, other than a program it installs.
 	Ready Word = "ready"
+	// RightsUnknown is a token whose rights the host has no way to read.
+	RightsUnknown Word = "rights unknown"
 	// Running is a part of the stack, or a VM, that runs.
 	Running Word = "running"
 	// Set is a secret that holds its value.
@@ -67,4 +69,4 @@ const (
 )
 
 // All are every state, sorted by their word.
-var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Forwarded, Privileged, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}
+var All = []Word{Absent, Allowed, Denied, Done, Ended, Expired, Failed, Forwarded, Privileged, Installed, Invalid, Loading, Missing, More, NotSignedIn, Off, Passthrough, Pending, Ready, RightsUnknown, Running, Set, SignedIn, Stopped, Unfinished, Unknown, Valid, Waiting, Working}

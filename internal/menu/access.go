@@ -30,8 +30,22 @@ var SignInAccessHeader = []string{"SIGN-IN", "STATE", "SCOPES"}
 
 // SignInAccessRow is how a sign-in shows in a row of the access: its state and what its grant may do.
 func SignInAccessRow(s access.SignIn) []Cell {
+	r := signInRights(s)
+	return []Cell{r.State, r.Scopes}
+}
+
+// rights are the cells that say what a secret or a sign-in lets the cage do, each by its name, so every place that
+// shows them shows the same.
+type rights struct {
+	// Host is the host that named the scopes, State is whether a sign-in is at hand, Scopes are what the token may do,
+	// Since is when a host named them, and More are the scopes beyond what the features declare.
+	Host, State, Scopes, Since, More Cell
+}
+
+// signInRights is what a sign-in lets the cage do: its state and what its grant may do.
+func signInRights(s access.SignIn) rights {
 	state := SignIn{Name: s.Name, StandIns: s.StandIns, Passthrough: s.Passthrough, SignedIn: s.SignedIn}.State()
-	return []Cell{{State: state}, grantScopes(s)}
+	return rights{State: Cell{State: state}, Scopes: grantScopes(s)}
 }
 
 // grantScopes names what a sign-in's grant may do: unknown where its tokens pass through unkept or its token endpoint
@@ -40,11 +54,11 @@ func grantScopes(s access.SignIn) Cell {
 	// Name the scopes by what the host knows of the grant
 	switch {
 	case s.Passthrough:
-		return Cell{State: status.Unknown}
+		return Cell{State: status.RightsUnknown}
 	case !s.SignedIn:
 		return Cell{Value: none}
 	case !s.ScopesNamed:
-		return Cell{State: status.Unknown}
+		return Cell{State: status.RightsUnknown}
 	}
 	return Cell{Value: words.Or(strings.Join(s.Scopes, ", "), none)}
 }
@@ -61,20 +75,27 @@ const untilFirstUse = "unknown until first use"
 // when, or that they stay unknown until its first use or out of reach with the page that lists them, and the scopes
 // it holds beyond what the features declare.
 func SecretAccessRow(s access.Secret, now time.Time) []Cell {
+	r := secretRights(s, now)
+	return []Cell{r.Host, r.Scopes, r.Since, r.More}
+}
+
+// secretRights is what a secret lets the cage do: the host that named its scopes, the scopes and since when, and the
+// scopes beyond what the features declare, each unknown where the host has no word of it.
+func secretRights(s access.Secret, now time.Time) rights {
 	// Name the rights of a token out of the host's reach unknown, with the page that lists them where it has one
 	if s.Kind == access.FineGrained {
-		rights := Cell{State: status.Unknown}
+		scopes := Cell{State: status.RightsUnknown}
 		// Name the page the forge lists the rights on
 		if s.Link != "" {
-			rights.Value = "see " + s.Link
+			scopes.Value = "see " + s.Link
 		}
-		return []Cell{{Value: none}, rights, {Value: "not yet"}, {State: status.Unknown}}
+		return rights{Host: Cell{Value: none}, Scopes: scopes, Since: Cell{Value: "not yet"}, More: Cell{State: status.RightsUnknown}}
 	}
 	// Name a secret no host named scopes for yet
 	if s.Since.IsZero() {
-		return []Cell{{Value: none}, {Value: untilFirstUse}, {Value: "not yet"}, {State: status.Unknown}}
+		return rights{Host: Cell{Value: none}, Scopes: Cell{Value: untilFirstUse}, Since: Cell{Value: "not yet"}, More: Cell{State: status.RightsUnknown}}
 	}
-	return []Cell{{Value: s.Host}, {Value: words.Or(strings.Join(s.Scopes, ", "), none)}, {Value: ago(s.Since, now)}, beyondNeed(s)}
+	return rights{Host: Cell{Value: s.Host}, Scopes: Cell{Value: words.Or(strings.Join(s.Scopes, ", "), none)}, Since: Cell{Value: ago(s.Since, now)}, More: beyondNeed(s)}
 }
 
 // noNeed stands for the rights beyond the need of a secret no installed feature declares a need of, which leaves
@@ -122,12 +143,17 @@ var ForwardHeader = []string{"FROM THIS MACHINE", "MODE", "VIA", "ISSUE"}
 // ForwardRow is how a thing this machine hands the cage shows in a row: how, the way it comes in, and the issue that
 // tracks it.
 func ForwardRow(f access.Forward) []Cell {
-	mode := Cell{Value: f.Mode}
+	return []Cell{forwardMode(f), {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
+}
+
+// forwardMode is how this machine hands the cage something: how the engine mounts a folder, and marked where an
+// editor forwards it into the cage.
+func forwardMode(f access.Forward) Cell {
 	// Mark what this machine forwards into the cage
 	if f.Mode == access.Forwarded {
-		mode = Cell{State: status.Forwarded}
+		return Cell{State: status.Forwarded}
 	}
-	return []Cell{mode, {Value: f.Via}, {Value: words.Or(f.Issue, none)}}
+	return Cell{Value: f.Mode}
 }
 
 // WideningHeader labels a row of a feature that lifts limits of the cage.
@@ -148,6 +174,12 @@ func WideningRow(w access.Widening) []Cell {
 	if w.Privileged {
 		privileges = Cell{State: status.Privileged}
 	}
+	return []Cell{privileges, widens(w)}
+}
+
+// widens names every limit a feature lifts beside its privileges: the capabilities it adds, the security options it
+// sets and the mounts it takes, and none where it lifts no other.
+func widens(w access.Widening) Cell {
 	var parts []string
 	// Name every capability the feature adds
 	for _, c := range w.CapAdd {
@@ -158,7 +190,7 @@ func WideningRow(w access.Widening) []Cell {
 	for _, m := range w.Mounts {
 		parts = append(parts, "mount "+mountWords(m))
 	}
-	return []Cell{privileges, {Value: words.Or(strings.Join(parts, ", "), none)}}
+	return Cell{Value: words.Or(strings.Join(parts, ", "), none)}
 }
 
 // mountWords names a mount in docker's --mount form by what it brings and where: a folder by its path, and a volume or
