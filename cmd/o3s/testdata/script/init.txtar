@@ -61,6 +61,13 @@ cmp $WORK/.local/state/o3s/proxy-cert/ca.crt $WORK/.local/state/o3s/proxy/ca.crt
 ! exists $WORK/.local/state/o3s/proxy-cert/ca.pem
 exec o3s host stop
 
+# The first start once the CA is there notes its cert's sum among the values, so a cage made with another CA reads as
+# made from another stack
+grep '^O3S_PROXY_CA_SUM=none$' .devcontainer/.env
+exec o3s init --guest
+! grep '^O3S_PROXY_CA_SUM=none$' .devcontainer/.env
+grep '^O3S_PROXY_CA_SUM=[0-9a-f]{64}$' .devcontainer/.env
+
 # Every start prepares the host again and keeps the home and its CA as they are
 cp $WORK/.local/state/o3s/proxy/ca.pem $WORK/ca.pem
 cp .devcontainer/.env $WORK/env
