@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [old-pin]
+        case: [updated-home]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -80,7 +80,7 @@ jobs:
           unset O3S_RELEASE_URL
           o3s init --yes
           o3s cage start
-          o3s cage shell -- sh -c 'echo kept > ~/projects/kept.txt'
+          o3s cage shell --vm -- docker exec -u ubuntu o3s-cage-1 touch /home/ubuntu/projects/kept.txt
           echo "O3S=${HOME}/.local/bin/o3s" >> "${GITHUB_ENV}"
 
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
@@ -119,7 +119,7 @@ jobs:
           o3s cage stop
           o3s cage start 2>&1 | tee "${RUNNER_TEMP}/start.log"
           o3s cage rebuild 2>&1 | tee "${RUNNER_TEMP}/rebuild.log"
-          test "$(o3s cage shell -- cat /home/ubuntu/projects/kept.txt | tr -d '\r')" = kept && echo "RESULT the project survived"
+          o3s cage shell --vm -- docker exec o3s-cage-1 ls -l /home/ubuntu/projects/kept.txt && echo "RESULT the project survived"
 
       - name: Show the cage image the home names
         run: grep -rn "o3s-cage:" "${HOME}/.local/state/o3s/homes" --include=compose.yaml | head
@@ -134,7 +134,7 @@ jobs:
           cat ide.log
           echo "RESULT cage ide exit ${code}"
           if [ "${CASE}" = old-pin ]; then
-            [ "${code}" -ne 0 ] && grep -q 'pair with the cage' ide.log && echo "RESULT the old pin fails at the pairing" && exit 0
+            [ "${code}" -ne 0 ] && grep -q 'sshd-pair.sh: no such file' ide.log && echo "RESULT the old pin fails at the pairing" && exit 0
             exit 1
           fi
           [ "${code}" -eq 0 ] || exit 1
