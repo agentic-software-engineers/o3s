@@ -3,6 +3,7 @@ package suites_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,8 +42,36 @@ func concurrencyOf(t *testing.T, path string) concurrency {
 	return doc.Concurrency
 }
 
-// Every first run of a pull request shares one concurrency group, whichever event or label starts it, so the newest run
-// replaces the others and a pull request opened with labels runs its checks once.
+// A label starts no run, since the ready job reads the labels as they stand, so a pull request labelled the moment it
+// opens, moves or becomes ready starts one run, whose checks its required checks read.
+func TestALabelStartsNoRun(t *testing.T) {
+	data, err := os.ReadFile(workflow)
+	// Stop when the workflow stays unread
+	if err != nil {
+		t.Fatalf("Setup: read %s = %v", workflow, err)
+	}
+	var doc struct {
+		On struct {
+			PullRequest struct {
+				Types []string `yaml:"types"`
+			} `yaml:"pull_request"`
+		} `yaml:"on"`
+	}
+	// Stop when the workflow stays unparsed
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Setup: parse %s = %v", workflow, err)
+	}
+
+	got := doc.On.PullRequest.Types
+
+	// Require the events that change the code or its readiness alone
+	if want := []string{"opened", "synchronize", "reopened", "ready_for_review"}; !slices.Equal(got, want) {
+		t.Errorf("%s pull_request types = %v, want %v", workflow, got, want)
+	}
+}
+
+// Every first run of a pull request shares one concurrency group, whichever event starts it, so the newest run replaces
+// the others.
 func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
 	c := concurrencyOf(t, workflow)
 	group := strings.TrimSuffix(c.Group, rerunApart)
@@ -52,7 +81,7 @@ func TestEveryRunOfAPullRequestSharesOneGroup(t *testing.T) {
 		t.Errorf("%s group = %q, want it to name the pull request", workflow, group)
 	}
 	// Require nothing in the group that sets one run of a pull request apart from another
-	for _, part := range []string{"github.event.action", "github.event.label", "github.run_id"} {
+	for _, part := range []string{"github.event.action", "github.run_id"} {
 		// Name the part that sets a run apart
 		if strings.Contains(group, part) {
 			t.Errorf("%s group = %q, want it free of %s", workflow, group, part)
