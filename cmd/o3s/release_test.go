@@ -17,10 +17,18 @@ import (
 	"github.com/agentic-software-engineers/o3s/test/stacktest"
 )
 
+// vmSetting says this machine has to run a home's VM, which a CI job that offers the hypervisor sets, so a test that
+// needs the VM fails there where another machine skips it.
+const vmSetting = "O3S_REQUIRE_VM"
+
 // A binary built the way a release builds it asks its own release's downloads for the base image of a new home's VM.
 func TestAReleaseBinaryMakesItsVMFromItsReleasesImage(t *testing.T) {
 	// Leave the check to a machine that runs the home's VM, the step before the image
 	if err := vm.Check(vm.Native{}); err != nil {
+		// Stop on a machine that has to run it
+		if os.Getenv(vmSetting) != "" {
+			t.Fatalf("Setup: this machine runs no home's VM, and %s asks for one: %v", vmSetting, err)
+		}
 		t.Skipf("this machine runs no home's VM: %v", err)
 	}
 	bin := filepath.Join(t.TempDir(), "o3s")
