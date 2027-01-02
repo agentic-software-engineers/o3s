@@ -1,7 +1,9 @@
 // Writes docs/content/(guide)/configuration.mdx from the schemas of a home's settings and of a feature's o3s metadata,
 // one section per property at every depth with its rules in a small table, and docs/content/(guide)/commands.mdx from
-// the command tree in docs/commands.json, one section per command with its usage and flags. The docs site runs it
-// before copying docs/content.
+// the command tree in docs/commands.json, one section per command with its usage and flags. Each page names in its
+// frontmatter as lastmod, the key Hugo's front matter and the sitemap's <lastmod> use, when the newest commit of the
+// files it is made of landed. The docs site runs it before copying docs/content, from a clone with that history.
+import { execFileSync } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 
@@ -46,7 +48,36 @@ const table = (head: string[], rows: string[][]) =>
 const list = (items: string[], last: string) =>
   items.length > 1 ? `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}` : (items[0] ?? "")
 
-const read = (file: string): Schema => JSON.parse(readFileSync(file, "utf8"))
+// sources are the files the generator read, so each page names when the files it is made of last changed
+const sources = new Set<string>()
+// source reads a file the pages are made of and notes it among the sources
+const source = (file: string) => {
+  sources.add(file)
+  return readFileSync(file, "utf8")
+}
+
+const read = (file: string): Schema => JSON.parse(source(file))
+
+// lastmod is when the newest commit of the files landed, in ISO 8601 with its offset, as git names a commit's time
+export function lastmod(files: string[], cwd = "."): string {
+  const date = execFileSync("git", ["log", "-1", "--format=%cI", "--", ...files], { cwd, encoding: "utf8" }).trim()
+  // Stop where no commit holds the files, so a page never takes another date in place of its own
+  if (!date) throw new Error(`no commit holds ${files.join(", ")}`)
+  return date
+}
+
+// dated names a page's date in its frontmatter, last among its keys
+export const dated = (page: string[], date: string) => {
+  const end = page.indexOf("---", 1)
+  return [...page.slice(0, end), `lastmod: ${date}`, ...page.slice(end)]
+}
+
+// made makes a page and dates it by the files it read, the generator itself among them
+function made(make: () => string[]): string[] {
+  sources.clear()
+  const page = make()
+  return dated(page, lastmod([...sources, "docs/generate.ts"]))
+}
 
 // anchor gives the id the docs site makes of a heading's text, the way GitHub slugs one: lowercase, with punctuation
 // dropped and every space a hyphen
@@ -382,7 +413,7 @@ const configurationPage = () => [
   "",
   "Two files tell o3s what a cage may do. A home keeps its settings in `o3s.json`, and a dev container feature names what it needs at `customizations.o3s` of its `devcontainer-feature.json`. Each section here comes from the JSON schema o3s ships for that file.",
   "",
-  ...section(home, "Home settings", ["```json title=\"o3s.json\"", readFileSync(example, "utf8").trimEnd(), "```"]),
+  ...section(home, "Home settings", ["```json title=\"o3s.json\"", source(example).trimEnd(), "```"]),
   "",
   ...section(feature, "Feature metadata"),
 ]
@@ -401,7 +432,7 @@ function flag(f: Flag): string {
 }
 
 // commandsPage writes the Commands page from the command tree
-const commandsPage = (tree: Record<string, Command> = JSON.parse(readFileSync(commands, "utf8")).commands) => [
+const commandsPage = (tree: Record<string, Command> = JSON.parse(source(commands)).commands) => [
   "---",
   "title: Commands",
   "description: Every o3s command with its flags.",
@@ -424,6 +455,6 @@ const commandsPage = (tree: Record<string, Command> = JSON.parse(readFileSync(co
 
 // Write both pages when run as the generator, leaving an import by its tests free of side effects
 if (import.meta.main) {
-  write(out, configurationPage())
-  write(commandsOut, commandsPage())
+  write(out, made(configurationPage))
+  write(commandsOut, made(commandsPage))
 }
