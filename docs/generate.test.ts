@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { test } from "node:test"
-import { commandsOut, dangling, merge, out, section } from "./generate.ts"
+import { commandsOut, dangling, dated, lastmod, merge, out, section } from "./generate.ts"
 
 // A definition linked from a schema beside the page's own gets a section with its description.
 test("a definition linked from a sibling schema gets its own section", () => {
@@ -139,4 +141,33 @@ test("the generated pages sit in the Guide folder that lists them", () => {
     }
     assert.ok(existsSync(file), `${file} is missing`)
   }
+})
+
+// A page takes the date of the newest commit among the files it is made of, each file by its own last commit.
+test("a page takes the date of the newest commit of its files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lastmod-"))
+  const git = (date: string, ...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=example", "-c", "user.email=user@example.com", ...args], {
+      cwd: dir,
+      env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    })
+  git("2006-01-02T15:04:05+00:00", "init", "--quiet")
+  // Commit each file on a day of its own
+  for (const [file, date] of [["a.json", "2006-01-02T15:04:05+00:00"], ["b.json", "2006-01-03T15:04:05+02:00"]]) {
+    writeFileSync(join(dir, file), "{}\n")
+    git(date, "add", file)
+    git(date, "commit", "--quiet", "-m", file)
+  }
+
+  assert.equal(lastmod(["a.json"], dir), "2006-01-02T15:04:05Z")
+  assert.equal(lastmod(["a.json", "b.json"], dir), "2006-01-03T15:04:05+02:00")
+  assert.throws(() => lastmod(["c.json"], dir), /no commit holds c.json/)
+})
+
+// The date lands in the page's frontmatter as lastmod, after the keys the page names itself.
+test("the date lands last in the page's frontmatter", () => {
+  const page = ["---", "title: Commands", "---", "", "Text."]
+
+  const want = ["---", "title: Commands", "lastmod: 2006-01-02T15:04:05Z", "---", "", "Text."]
+  assert.deepEqual(dated(page, "2006-01-02T15:04:05Z"), want)
 })
