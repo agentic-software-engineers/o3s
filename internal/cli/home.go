@@ -63,7 +63,7 @@ func newHomeReceive() *cobra.Command {
 // says of one that fails.
 func startUnit(ctx context.Context, unit string) error {
 	// Name the unit's failure in systemd's words
-	if out, err := exec.CommandContext(ctx, "sudo", "-n", "systemctl", "start", unit).CombinedOutput(); err != nil { //nolint:gosec // o3s starts the units of its own image
+	if out, err := exec.CommandContext(ctx, "sudo", "-n", "systemctl", "start", unit).CombinedOutput(); err != nil {
 		return fmt.Errorf("%w\n%s", err, out)
 	}
 	return nil
