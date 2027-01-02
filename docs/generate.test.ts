@@ -155,6 +155,30 @@ test("the support page names only jobs its workflows hold", () => {
   }
 })
 
+// Every row of the support page names the jobs that check its system, and every runner it names is one its jobs'
+// workflows run on, so a runner CI drops leaves the page failing until it drops the runner too.
+test("the support page names for each system the runners its jobs run on", () => {
+  const page = readFileSync("docs/content/(guide)/support.mdx", "utf8")
+  const rows = page.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| System "))
+  const runners = rows.flatMap((row) => [...row.matchAll(/`(?<runner>(?:ubuntu|macos|windows)-[\w.-]+)`/g)])
+
+  assert.ok(runners.length > 0, "the support page names no runner")
+  // Require every row's jobs, and each of its runners in a workflow of those jobs
+  for (const row of rows) {
+    const files = [...row.matchAll(/`(?<file>[\w-]+\.yaml): [\w-]+`/g)].map((m) => m.groups!.file)
+    assert.ok(files.length > 0, `the support row names no job: ${row}`)
+    // Require each runner as a whole label in one of the row's workflows
+    for (const m of row.matchAll(/`(?<runner>(?:ubuntu|macos|windows)-[\w.-]+)`/g)) {
+      const runner = m.groups!.runner
+      const label = new RegExp(`(?<![\\w.-])${runner.replaceAll(".", "\\.")}(?![\\w.-])`)
+      assert.ok(
+        files.some((file) => label.test(readFileSync(join(".github/workflows", file), "utf8"))),
+        `no workflow of the row runs on ${runner}: ${row}`,
+      )
+    }
+  }
+})
+
 // Every test the threat model names is a Go test of the package it names, so the page changes with the tests.
 test("the threat model names only tests its packages hold", () => {
   const page = readFileSync("docs/content/(guide)/threat-model.mdx", "utf8")
