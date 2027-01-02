@@ -12,10 +12,10 @@ import (
 // gib is a gibibyte, the unit the memory tables read in.
 const gib = 1 << 30
 
-// A home's VM takes the host's processors up to four, the default share.
+// A home's VM takes half the host's processors up to four, the default share, and one at the least.
 func TestVMCPUsTakeTheDefaultShare(t *testing.T) {
 	// Check each host size against its share
-	for _, tc := range []struct{ host, want int }{{1, 1}, {2, 2}, {4, 4}, {8, 4}, {16, 4}} {
+	for _, tc := range []struct{ host, want int }{{1, 1}, {2, 1}, {3, 1}, {4, 2}, {6, 3}, {8, 4}, {16, 4}} {
 		// Require the default share of the host's processors
 		if got := size.VMCPUs(tc.host); got != tc.want {
 			t.Errorf("VMCPUs(%d) = %d, want %d", tc.host, got, tc.want)

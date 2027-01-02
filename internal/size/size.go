@@ -78,8 +78,10 @@ type Limits struct {
 	Pids   int
 }
 
-// VMCPUs is how many processors a home's VM gets on a host: the host's processors up to four.
-func VMCPUs(host int) int { return min(mostVMCPUs, host) }
+// VMCPUs is how many processors a home's VM gets on a host: half the host's processors up to four, and one at the
+// least, so the host keeps the rest for its own work, as Podman sizes its machine in podman-container-tools/container-libs
+// 8f33576 common/pkg/config/default.go L273-276.
+func VMCPUs(host int) int { return max(1, min(mostVMCPUs, host/2)) }
 
 // VMMemory is how much memory a home's VM gets on a host: half the host's memory up to four gibibytes.
 func VMMemory(host int64) int64 { return min(mostVMMemory, host/2) }
