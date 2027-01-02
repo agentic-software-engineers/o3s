@@ -73,6 +73,31 @@ func closePorts(h Host, ch Change) (Host, []Diff, error) {
 	return h, diffs, nil
 }
 
+// Closes lists the ports the host allows that a port list leaves out, which a change naming the list closes, and none
+// where the list is empty, as a change without ports keeps the host's.
+func (h Host) Closes(ports []int) []int {
+	// Keep every port where the list names none
+	if len(ports) == 0 {
+		return nil
+	}
+	var closed []int
+	// Name each port the list leaves out
+	for _, port := range h.Ports {
+		// Keep a port the list names
+		if !slices.Contains(ports, port) {
+			closed = append(closed, port)
+		}
+	}
+	return closed
+}
+
+// PortsWith lists the ports that open a host on further ports, the ones it allows with the new ones beside, each once
+// and in order, so a change naming them keeps every port the host has.
+func (c *Config) PortsWith(name string, ports ...int) []int {
+	h, _ := c.Find(name)
+	return normalPorts(append(slices.Clone(h.Ports), ports...))
+}
+
 // Remove takes the user and o3s off a host and drops the host once it is left unneeded, and drops an entry no rule
 // opens whole, as it lets nothing through. It returns what still needs a host it keeps.
 func (c *Config) Remove(name string) ([]string, error) {

@@ -139,10 +139,8 @@ func opening(h Home, a Answers, picked string) []open {
 	out := make([]open, len(order))
 	// Join every host's ports with the ones it opens already
 	for i, host := range order {
-		current, known := c.Find(host)
-		ports := append(slices.Clone(current.Ports), needs[host]...)
-		slices.Sort(ports)
-		out[i] = open{host: host, ports: config.JoinPorts(slices.Compact(ports)), known: known}
+		_, known := c.Find(host)
+		out[i] = open{host: host, ports: config.JoinPorts(c.PortsWith(host, needs[host]...)), known: known}
 	}
 	return out
 }
