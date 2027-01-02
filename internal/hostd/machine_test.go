@@ -60,32 +60,30 @@ var theMounts = `[` +
 	`]`
 
 // The running cage's mounts list by where they come from, the home's folder shortened the way a shell shows it and a
-// volume by its name in the stack, each read-only or read-write, and the editor's connection after them.
-func TestFromMachineListsTheMountsAndTheEditor(t *testing.T) {
+// volume by its name in the stack, each read-only or read-write.
+func TestFromMachineListsTheMounts(t *testing.T) {
 	t.Setenv("HOME", fixture.UserHome)
 
 	got, err := fromMachine(t.Context(), cageEngine{state: "running", mounts: theMounts}, Place{Name: fixture.HomeName, Home: fixture.HomeDir})
 
 	want := []access.Forward{
-		{What: "~/o3s", Mode: ModeReadOnly, Via: ViaEngine},
-		{What: "projects", Mode: ModeReadWrite, Via: ViaEngine},
-		{What: "~/o3s/.devcontainer/features", Mode: ModeReadWrite, Via: ViaEngine},
-		{What: "SSH agent", Mode: ModeRefused, Via: ViaEditor},
-		{What: "git credentials", Mode: ModeKeptOut, Via: ViaEditor},
+		{What: "~/o3s", Mode: access.ReadOnly, Via: access.Engine},
+		{What: "projects", Mode: access.ReadWrite, Via: access.Engine},
+		{What: "~/o3s/.devcontainer/features", Mode: access.ReadWrite, Via: access.Engine},
 	}
-	// Require every mount and the editor's connection, in order
+	// Require every mount, in order
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("fromMachine() = %+v, %v, want %+v", got, err, want)
 	}
 }
 
-// A stopped cage holds no mounts, and the editor's connection still lists by the way o3s attaches it.
-func TestFromMachineOfAStoppedCageListsTheEditorAlone(t *testing.T) {
+// A stopped cage holds no mounts, which lists as nothing rather than unknown.
+func TestFromMachineOfAStoppedCageListsNothing(t *testing.T) {
 	got, err := fromMachine(t.Context(), cageEngine{state: "exited", mounts: theMounts}, Place{Name: fixture.HomeName, Home: fixture.HomeDir})
 
-	// Require the editor's connection alone
-	if err != nil || len(got) != len(editorForwards) || got[0].Via != ViaEditor {
-		t.Errorf("fromMachine() = %+v, %v, want the editor's connection alone", got, err)
+	// Require an empty list
+	if err != nil || got == nil || len(got) != 0 {
+		t.Errorf("fromMachine() = %#v, %v, want an empty list", got, err)
 	}
 }
 
