@@ -799,6 +799,7 @@ func Env() map[string]string {
 		"ENDPOINT_PATH":              EndpointPath,
 		"KEY_ENDPOINT":               KeyEndpoint,
 		"KEY_PATH":                   KeyPath,
+		"TOKEN_SETTINGS":             TokenSettings,
 		"KEY_FIELD":                  KeyField,
 		"SIGNED_TOKEN_PARTS":         SignedTokenParts,
 		"TOKEN_PREFIX":               TokenPrefix,
