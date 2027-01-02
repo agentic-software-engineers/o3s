@@ -97,31 +97,39 @@ func Cage(machine Machine, set Settings) (Limits, error) {
 	return Limits{CPUs: set.CPUs, Memory: set.Memory, Pids: Pids}, nil
 }
 
-// VM settles what a home's VM takes of a host: the defaults, each replaced by the setting the home names. Processors left
-// to the default grow to those the home sets for its cage, so the VM holds the cage.
+// VM settles what a home's VM takes of a host: the defaults, each replaced by the setting the home names. A part left to its
+// default grows to what the home sets for its cage, so the VM holds the cage, as Kata Containers grows a VM by its
+// containers' limits in kata-containers/kata-containers 4.5.0 src/runtime/pkg/oci/utils.go L1335-1339. The cage's part
+// counts within the VM's here, where Kata adds it, since a cage may take its whole VM.
 func VM(host Machine, set, cage Settings) (Machine, error) {
 	// Hand back settings beyond the host
 	if err := within("vm", host, set); err != nil {
 		return Machine{}, err
 	}
-	// Hand back a cage whose processors the VM would take beyond the host
-	if err := within("resources", host, Settings{CPUs: cage.CPUs}); set.CPUs == 0 && err != nil {
+	// Leave the cage's processors out where the VM's own are set
+	if set.CPUs > 0 {
+		cage.CPUs = 0
+	}
+	// Leave the cage's memory out where the VM's own is set
+	if set.Memory > 0 {
+		cage.Memory = 0
+	}
+	// Hand back a cage the VM would grow beyond the host for
+	if err := within("resources", host, cage); err != nil {
 		return Machine{}, err
 	}
-	vm := Machine{CPUs: cmp.Or(set.CPUs, max(VMCPUs(host.CPUs), cage.CPUs)), Memory: VMMemory(host.Memory)}
 	// Turn away memory below what the VM's image boots with
 	if set.Memory > 0 && set.Memory < leastVMMemory {
 		return Machine{}, fmt.Errorf("vm.memory asks for %s, where a VM takes at least %s: %w", FormatMemory(set.Memory), FormatMemory(leastVMMemory), ErrTooSmall)
 	}
-	// Take the memory the home sets
-	if set.Memory > 0 {
-		vm.Memory = set.Memory
-	}
 	// Ask for the memory where the host's stays unknown
-	if vm.Memory <= 0 {
+	if set.Memory == 0 && host.Memory <= 0 {
 		return Machine{}, ErrUnknownMemory
 	}
-	return vm, nil
+	return Machine{
+		CPUs:   cmp.Or(set.CPUs, max(VMCPUs(host.CPUs), cage.CPUs)),
+		Memory: cmp.Or(set.Memory, max(VMMemory(host.Memory), cage.Memory)),
+	}, nil
 }
 
 // Fits holds the cage's resources to the size the home sets for its VM, each part where the home sets both, as the
