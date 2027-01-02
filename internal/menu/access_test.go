@@ -83,3 +83,16 @@ func TestTheRowsNameWhatWidensTheCage(t *testing.T) {
 		t.Errorf("rows = %v, %v, want %v", forward, widen, want)
 	}
 }
+
+// Something this machine forwards into the cage shows marked, as it widens what the cage holds, and something the
+// cage keeps out shows as it stands.
+func TestAForwardShowsMarked(t *testing.T) {
+	forwarded := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Forwarded, Via: "VS Code"}))
+	refused := Plain(ForwardRow(access.Forward{What: "SSH agent", Mode: access.Refused, Via: "VS Code"}))
+
+	want := [][]string{{"forwarded !", "VS Code"}, {"refused", "VS Code"}}
+	// Require the mark on the forward alone
+	if !cmp.Equal(want, [][]string{forwarded, refused}) {
+		t.Errorf("rows = %v, %v, want %v", forwarded, refused, want)
+	}
+}
