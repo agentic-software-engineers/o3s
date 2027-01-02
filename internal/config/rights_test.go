@@ -76,3 +76,32 @@ func TestReleaseDropsRightsLeftUndeclared(t *testing.T) {
 		t.Errorf("Rights (-want +got):\n%s", diff)
 	}
 }
+
+// The host asks a declared read with a secret's real value only where the read's host carries the secret, so the value
+// goes nowhere the proxy would not take it.
+func TestRightsReadGoesOnlyToAHostThatCarriesTheSecret(t *testing.T) {
+	spec := config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.Right}, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink}
+	for name, c := range map[string]struct {
+		hosts []config.Host
+		spec  config.RightsSpec
+		want  bool
+	}{
+		"carried":     {hosts: []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}}}, spec: spec, want: true},
+		"elsewhere":   {hosts: []config.Host{{Name: fixture.OtherHost, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}}}, spec: spec},
+		"not carried": {hosts: []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}}}, spec: spec},
+		"no read":     {hosts: []config.Host{{Name: fixture.Host, Ports: []int{fixture.Port}, Secrets: []config.Binding{{Name: fixture.Secret}}}}, spec: config.RightsSpec{Name: fixture.Secret, Need: []string{fixture.Right}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			conf := config.Config{Hosts: c.hosts}
+			// Stop when the declaration is turned away
+			if err := conf.NeedRights(fixture.Feature, c.spec); err != nil {
+				t.Fatalf("Setup: NeedRights = %v", err)
+			}
+			got, ok := conf.RightsRead(fixture.Secret)
+			// Require the declaration only where its read goes to a host that carries the secret
+			if ok != c.want || ok && got.Read != fixture.RightsRead {
+				t.Errorf("RightsRead = %+v, %v, want %v", got, ok, c.want)
+			}
+		})
+	}
+}
