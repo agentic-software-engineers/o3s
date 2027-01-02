@@ -1,8 +1,10 @@
-# A repository behind a closed port is turned away before the cage comes up, with the command that opens it
+# A repository behind a closed port is turned away before the cage comes up, with the command that opens it beside the
+# ports the host allows
 exec o3s init --guest
 cd $WORK/o3s
+exec o3s firewall add github.com
 ! exec o3s project add torvalds/linux
-stderr 'the firewall blocks github.com:22, allow it with: o3s firewall add github.com --port 22'
+stderr 'the firewall blocks github.com:22, allow it with: o3s firewall add github.com --port 22,443$'
 ! exists $WORK/devcontainer.log
 
 # owner/name clones over SSH into projects/<host>/<owner>/<name> and joins the workspace as owner/name
@@ -104,7 +106,7 @@ cmp o3s.code-workspace $WORK/before
 
 # A clone the firewall turned other hosts away for while it ran, the way a forge's redirect reaches them, names each
 # host to allow, whatever the proxy told git
-exec o3s firewall add example.com --port 443
+exec o3s firewall add example.com --port 22 --port 443
 refusing objects.example.com codeload.example.com
 cp $WORK/proxy-refused $WORK/clone-fails
 ! exec o3s project add https://example.com/team/gone
