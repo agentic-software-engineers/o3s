@@ -184,12 +184,12 @@ func TestTheImagesEngineNotesTheCAItStartsWith(t *testing.T) {
 	}
 }
 
-// engineCA runs the image's command that reads the proxy's CA with the verb, over the CA and the engine's note in the
-// folder, and hands back its exit code.
+// engineCA runs the image's command that reads the proxy's CA with the verb, over the trust store's bundle and the
+// engine's note in the folder, and hands back its exit code.
 func engineCA(t *testing.T, dir, verb string) int {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "sh", filepath.Join("..", "..", "images", "vm", "rootfs", "usr", "local", "bin", vm.EngineCA), verb) //nolint:gosec // the test runs the image's own command with its fixed verbs
-	cmd.Env = append(os.Environ(), "O3S_ENGINE_CA="+filepath.Join(dir, "ca.crt"), "O3S_ENGINE_NOTE="+filepath.Join(dir, "ca.sum"))
+	cmd.Env = append(os.Environ(), "O3S_ENGINE_BUNDLE="+filepath.Join(dir, "ca-certificates.crt"), "O3S_ENGINE_NOTE="+filepath.Join(dir, "ca.sum"))
 	err := cmd.Run()
 	// Read the code of a command that ran to its end
 	if e, ok := errors.AsType[*exec.ExitError](err); ok {
@@ -202,42 +202,44 @@ func engineCA(t *testing.T, dir, verb string) int {
 	return 0
 }
 
-// The engine's note names the CA it started with, none before the home's files bring one, and the CA reads as stale
-// once it differs from the note, while an engine yet to note one takes the CA as it starts.
-func TestTheImagesEngineCAReadsStaleOnceTheCAChanges(t *testing.T) {
+// The engine's note names the trust store's bundle it started with, the one it reads its roots from, none where the
+// store holds no bundle, and the bundle reads as stale once it differs from the note. A CA installed while its bundle
+// is yet to be rebuilt leaves the note standing, and an engine yet to note one takes the bundle as it starts.
+func TestTheImagesEngineCAReadsStaleOnceTheBundleChanges(t *testing.T) {
 	// Leave the script to a system with a shell
 	if runtime.GOOS == "windows" {
 		t.Skip("the image's commands run in the Linux guest")
 	}
-	sum := sha256.Sum256([]byte(fixture.Reply))
+	old, changed := sha256.Sum256([]byte(fixture.Reply)), sha256.Sum256([]byte(fixture.Message))
+	oldSum, changedSum := hex.EncodeToString(old[:])+"\n", hex.EncodeToString(changed[:])+"\n"
 	tests := map[string]struct {
-		note, ca string
-		record   string
-		stale    bool
+		note, bundle, installed string
+		record                  string
+		stale                   bool
 	}{
-		"no CA yet":         {record: "none\n"},
-		"the CA it took":    {note: hex.EncodeToString(sum[:]) + "\n", ca: fixture.Reply, record: hex.EncodeToString(sum[:]) + "\n"},
-		"a CA that changed": {note: "none\n", ca: fixture.Reply, record: hex.EncodeToString(sum[:]) + "\n", stale: true},
-		"no note":           {ca: fixture.Reply, record: hex.EncodeToString(sum[:]) + "\n"},
+		"no bundle":                    {record: "none\n"},
+		"the bundle it took":           {note: oldSum, bundle: fixture.Reply, record: oldSum},
+		"a bundle that changed":        {note: oldSum, bundle: fixture.Message, record: changedSum, stale: true},
+		"a CA whose bundle is not yet": {note: oldSum, bundle: fixture.Reply, installed: fixture.Message, record: oldSum},
+		"no note":                      {bundle: fixture.Reply, record: oldSum},
 	}
-	// Check each state of the CA and the note on its own
+	// Check each state of the bundle and the note on its own
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			// Lay out the CA where the state holds one
-			if tt.ca != "" {
-				_ = os.WriteFile(filepath.Join(dir, "ca.crt"), []byte(tt.ca), 0o600)
-			}
-			// Lay out the engine's note where the state holds one
-			if tt.note != "" {
-				_ = os.WriteFile(filepath.Join(dir, "ca.sum"), []byte(tt.note), 0o600)
+			// Lay out each file the state holds
+			for file, data := range map[string]string{"ca-certificates.crt": tt.bundle, "ca.sum": tt.note, "o3s-proxy-ca.crt": tt.installed} {
+				// Leave out a file the state lacks
+				if data != "" {
+					_ = os.WriteFile(filepath.Join(dir, file), []byte(data), 0o600)
+				}
 			}
 
 			stale := engineCA(t, dir, "stale") == 0
 			code := engineCA(t, dir, "record")
 			got, err := os.ReadFile(filepath.Join(dir, "ca.sum"))
 
-			// Require the staleness the state calls for, and a note of the CA as it stands
+			// Require the staleness the state calls for, and a note of the bundle as it stands
 			if stale != tt.stale || code != 0 || err != nil || string(got) != tt.record {
 				t.Errorf("stale = %t, record = %d writing %q, %v, want %t and 0 writing %q", stale, code, got, err, tt.stale, tt.record)
 			}
