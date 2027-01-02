@@ -13,18 +13,6 @@ import (
 // errUnpinned reports a host whose key matches none of its pins.
 var errUnpinned = errors.New("the host's key matches none of its pins")
 
-// tunnelTransports makes the transports of one tunnel to the host the entry lets through: the proxy's own, which
-// check the host by the roots, or ones of the tunnel's own that check the key its pins name as well.
-func (p *Proxy) tunnelTransports(rule string) *tunnelTransports {
-	tt := &tunnelTransports{plain: p.secure, upgrade: p.upgrade, byCert: map[string]http.RoundTripper{}}
-	// Check a pinned host's key as well, over transports the tunnel lets go of
-	if pins := p.pinsOf(rule); len(pins) > 0 {
-		tt.plain, tt.upgrade = pinned(p.secure, pins), pinned(p.upgrade, pins)
-		tt.opened = append(tt.opened, tt.plain, tt.upgrade)
-	}
-	return tt
-}
-
 // pinsOf hands back the hashes of the keys the entry holds its host to, none where the roots alone check it.
 func (p *Proxy) pinsOf(rule string) [][sha256.Size]byte {
 	// Leave the check to the roots while the proxy holds no pins

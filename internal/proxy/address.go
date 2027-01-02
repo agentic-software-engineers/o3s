@@ -88,10 +88,16 @@ func decided(r *http.Request, rule string) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), decidedKey{}, rule))
 }
 
+// ruleOf hands back the entry the decision of the request the context belongs to took, and reports whether one did.
+func ruleOf(ctx context.Context) (string, bool) {
+	rule, ok := ctx.Value(decidedKey{}).(string)
+	return rule, ok
+}
+
 // reach dials a host the policy let through on the first of its outward addresses that answers, by the entry its
 // decision took, and refuses a dial no decision let through.
 func (p *Proxy) reach(ctx context.Context, network, addr string) (net.Conn, error) {
-	rule, ok := ctx.Value(decidedKey{}).(string)
+	rule, ok := ruleOf(ctx)
 	// Refuse a dial no decision let through
 	if !ok {
 		return nil, errUndecided

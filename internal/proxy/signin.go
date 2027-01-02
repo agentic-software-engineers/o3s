@@ -566,7 +566,7 @@ func (p *Proxy) refresher(name string) grants.Upstream {
 		}
 		req.Header.Set("Content-Type", media)
 		req.Header.Set("Accept", "application/json")
-		resp, err := p.secure.RoundTrip(decided(req, rule))
+		resp, err := p.pools.of(rule).secure.RoundTrip(decided(req, rule))
 		// Hand back a token endpoint out of reach
 		if err != nil {
 			return grants.Answer{}, err
