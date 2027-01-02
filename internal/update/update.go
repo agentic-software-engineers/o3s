@@ -5,6 +5,7 @@ package update
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -106,6 +107,7 @@ func change(c config.Config, dc *devcontainer.Config, tag string, s registry.Set
 	after := c
 	after.Hosts = slices.Clone(c.Hosts)
 	after.OAuth = slices.Clone(c.OAuth)
+	after.Rights = slices.Clone(c.Rights)
 	dropped := after.Release(pkg)
 	// Open every host the feature now needs, leaving a host that breaks a rule to the apply
 	for _, h := range s.Hosts {
@@ -126,7 +128,12 @@ func change(c config.Config, dc *devcontainer.Config, tag string, s registry.Set
 	for _, o := range s.OAuth {
 		_ = after.NeedOAuth(pkg, o.Setting())
 	}
-	fc.hosts = !sameHosts(c.Hosts, after.Hosts) || !slices.EqualFunc(c.OAuth, after.OAuth, sameOAuth)
+	// Keep how the host reads the rights of every token the feature now declares, leaving one that breaks a rule to the
+	// apply
+	for _, r := range s.Rights {
+		_ = after.NeedRights(pkg, r)
+	}
+	fc.hosts = !sameHosts(c.Hosts, after.Hosts) || !slices.EqualFunc(c.OAuth, after.OAuth, sameOAuth) || !slices.EqualFunc(c.Rights, after.Rights, sameRights)
 	// Compare every variable the feature sets with the config's
 	for _, e := range s.Env {
 		old, ok := dc.Env(e.Name)
@@ -185,6 +192,13 @@ func (p Plan) Apply(dir string) (bool, error) {
 				return false, fmt.Errorf("%s signs in with %s: %s", fc.Package, o.Name, err.Error())
 			}
 		}
+		// Keep how the host reads the rights of every token the feature now declares
+		for _, r := range fc.setup.Rights {
+			// Name the declaration that breaks a rule, the files left as they were
+			if err := c.NeedRights(fc.Package, r); err != nil {
+				return false, fmt.Errorf("%s declares the rights of %s: %s", fc.Package, r.Name, err.Error())
+			}
+		}
 	}
 	// Hand back settings that break a rule or fail to save, leaving the dev container config as it was
 	if err := c.Save(dir); err != nil {
@@ -220,4 +234,10 @@ func isMajor(tag string) bool {
 // sameOAuth reports whether two sign-ins match in every field.
 func sameOAuth(a, b config.OAuth) bool {
 	return a.Name == b.Name && a.Token == b.Token && a.Revoke == b.Revoke && a.StandIns() == b.StandIns() && a.Passthrough == b.Passthrough && slices.Equal(a.Keys, b.Keys) && slices.Equal(a.NeededBy, b.NeededBy)
+}
+
+// sameRights reports whether two declarations of a token's rights read them alike and hold what every feature needs
+// alike.
+func sameRights(a, b config.Rights) bool {
+	return a.Name == b.Name && a.Read == b.Read && a.Header == b.Header && a.Link == b.Link && maps.EqualFunc(a.Need, b.Need, slices.Equal[[]string])
 }

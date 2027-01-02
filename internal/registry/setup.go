@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/agentic-software-engineers/o3s/internal/config"
 )
 
 // FeaturesRoot is where the cage keeps every feature's state dir.
@@ -28,6 +30,8 @@ type Setup struct {
 	Env     []Env
 	// OAuth are the sign-ins whose tokens the proxy keeps on the host.
 	OAuth []OAuth
+	// Rights are the rights the feature's tools need of each token, and how the host reads what the token holds.
+	Rights []config.RightsSpec
 	// After are the features this one installs after, as store/id.
 	After []string
 }
@@ -56,7 +60,7 @@ func (r *Resolver) Resolve(ctx context.Context, ref Ref) (Setup, error) {
 		ref.Tag = Major(f.Version)
 	}
 	dir := FeaturesRoot + ref.Package()
-	s := Setup{Ref: ref, Version: f.Version, Hosts: f.Hosts, OAuth: f.OAuth, Offered: f.Options, After: f.After}
+	s := Setup{Ref: ref, Version: f.Version, Hosts: f.Hosts, OAuth: f.OAuth, Rights: f.Rights, Offered: f.Options, After: f.After}
 	// Give the feature its state dir where it takes one
 	if slices.ContainsFunc(f.Options, func(o Option) bool { return o.Name == StateDir }) {
 		s.Options = map[string]any{StateDir: dir}

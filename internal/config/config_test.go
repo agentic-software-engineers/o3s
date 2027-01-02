@@ -40,7 +40,11 @@ func anUnorderedConfig() config.Config {
 			{Name: fixture.SignIn, Token: fixture.TokenEndpoint, Revoke: fixture.RevokeEndpoint, Keys: []config.KeyEndpoint{{URL: fixture.KeyEndpoint, Field: fixture.KeyField}}, NeededBy: []string{fixture.Feature}},
 		},
 		Resources: &config.Resources{CPUs: fixture.CageCPUs, Memory: fixture.CageMemory},
-		VM:        &config.Resources{CPUs: fixture.VMSetCPUs, Memory: fixture.VMSetMemory},
+		Rights: []config.Rights{
+			{Name: fixture.Secret, Read: fixture.RightsRead, Header: fixture.RightsHeader, Link: fixture.RightsLink, Need: map[string][]string{fixture.Feature: {fixture.Right, fixture.OtherRight}}},
+			{Name: fixture.SignIn, Need: map[string][]string{fixture.Feature: {fixture.Right}}},
+		},
+		VM: &config.Resources{CPUs: fixture.VMSetCPUs, Memory: fixture.VMSetMemory},
 	}
 }
 
