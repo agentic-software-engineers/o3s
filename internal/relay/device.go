@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // maxRequest is the longest request for a guest port the VM's socket takes, a CONNECT line with the largest port.
@@ -45,7 +46,7 @@ func (v VsockHost) Serve(ctx context.Context, d Device) error {
 			return err
 		}
 		listeners = append(listeners, l)
-		wg.Go(func() { accept(l, func(c net.Conn) { deliver(ctx, c, v.portPath(port)) }) })
+		wg.Go(func() { accept(ctx, l, func(c net.Conn) { deliver(ctx, c, v.portPath(port)) }) })
 	}
 	host, err := Listen(v.Socket)
 	// Hand back a socket that fails to appear, ending what serves already
@@ -55,22 +56,32 @@ func (v VsockHost) Serve(ctx context.Context, d Device) error {
 		return err
 	}
 	listeners = append(listeners, host)
-	wg.Go(func() { accept(host, func(c net.Conn) { reach(ctx, c, d) }) })
+	wg.Go(func() { accept(ctx, host, func(c net.Conn) { reach(ctx, c, d) }) })
 	<-ctx.Done()
 	closeAll(listeners)
 	wg.Wait()
 	return nil
 }
 
-// accept hands each connection a listener takes to its own goroutine until the listener closes.
-func accept(l net.Listener, handle func(net.Conn)) {
+// accept hands each connection a listener takes to its own goroutine until the listener closes. A connection that
+// fails to arrive leaves the listener taking the next one, after a wait that grows while the failures go on.
+func accept(ctx context.Context, l net.Listener, handle func(net.Conn)) {
+	var wait time.Duration
 	// Take connections until the listener closes
 	for {
 		c, err := l.Accept()
-		// End once the listener closes
-		if err != nil {
+		// End once the listener closes, or wait a growing while after a connection that fails to arrive
+		if errors.Is(err, net.ErrClosed) {
 			return
+		} else if err != nil {
+			wait = grow(wait)
+			// End when the context ends while waiting
+			if !pause(ctx, wait) {
+				return
+			}
+			continue
 		}
+		wait = 0
 		go handle(c)
 	}
 }
